@@ -1,0 +1,9 @@
+langgraph
+langchain
+langchain-openai
+python-dotenv
+requests
+beautifulsoup4
+feedparser
+pydantic
+sqlalchemy
