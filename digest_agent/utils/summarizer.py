@@ -1,13 +1,17 @@
 from __future__ import annotations
 
 from typing import List, Dict, Any
-from langchain_huggingface import ChatHuggingFace, HuggingFaceHub  # type: ignore
+from langchain_huggingface import ChatHuggingFace, HuggingFaceEndpoint  # type: ignore
 from langchain_core.messages import HumanMessage, SystemMessage
+from dotenv import load_dotenv
+import os
+
+load_dotenv()
 
 
 def build_summary(items: List[Dict[str, Any]]) -> str:
-    model = HuggingFaceHub(
-        repo_id="meta-llama/Llama-3.2-1B",
+    model = HuggingFaceEndpoint(
+        model="meta-llama/Llama-3.1-8B-Instruct",
         task="text-generation"
     )
     llm = ChatHuggingFace(llm=model)

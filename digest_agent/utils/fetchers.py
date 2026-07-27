@@ -91,6 +91,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from typing import List, Dict, Any
 from urllib.parse import urljoin
+from playwright.sync_api import sync_playwright
 
 import feedparser
 import requests
@@ -143,7 +144,7 @@ def _safe_text(value: Any) -> str:
     return str(value).strip()
 
 
-def fetch_rss_feed(feed_url: str, source: str, item_type: str, limit: int = 10) -> List[Dict[str, Any]]:
+def fetch_rss_feed(feed_url: str, source: str, item_type: str, limit: int = 20) -> List[Dict[str, Any]]:
     feed = feedparser.parse(feed_url)
     items: List[Dict[str, Any]] = []
 
@@ -214,34 +215,123 @@ def fetch_github_trending() -> List[Dict[str, Any]]:
     return items
 
 
-def fetch_huggingface_trending() -> List[Dict[str, Any]]:
+# def fetch_huggingface_trending() -> List[Dict[str, Any]]:
+#     url = "https://huggingface.co/models?sort=trending"
+#     html = requests.get(url, headers=USER_AGENT, timeout=TIMEOUT).text
+#     soup = BeautifulSoup(html, "html.parser")
+#     items: List[Dict[str, Any]] = []
+#     seen = set()
+
+#     for a in soup.select('a[href^="/models/"]'):
+#         href = str(a.get("href") or "")
+#         title = " ".join(a.get_text(" ", strip=True).split())
+#         if not title or title in seen:
+#             continue
+
+#         seen.add(title)
+#         model_url = urljoin("https://huggingface.co", href)
+#         parent_text = a.parent.get_text(" ", strip=True) if a.parent else ""
+
+#         items.append({
+#             "source": "huggingface_trending",
+#             "type": "model",
+#             "title": title,
+#             "url": model_url,
+#             "summary": parent_text[:300] if parent_text else "",
+#             "published": _now_iso(),
+#         })
+
+#         if len(items) >= 10:
+#             break
+
+#     return items
+
+def fetch_huggingface_trending(limit: int = 20) -> List[Dict[str, Any]]:
     url = "https://huggingface.co/models?sort=trending"
-    html = requests.get(url, headers=USER_AGENT, timeout=TIMEOUT).text
-    soup = BeautifulSoup(html, "html.parser")
+
     items: List[Dict[str, Any]] = []
     seen = set()
 
-    for a in soup.select('a[href^="/models/"]'):
-        href = str(a.get("href") or "")
-        title = " ".join(a.get_text(" ", strip=True).split())
-        if not title or title in seen:
-            continue
+    with sync_playwright() as p:
+        browser = p.chromium.launch(
+            headless=True,
+            args=[
+                "--disable-blink-features=AutomationControlled",
+                "--no-sandbox",
+            ],
+        )
 
-        seen.add(title)
-        model_url = urljoin("https://huggingface.co", href)
-        parent_text = a.parent.get_text(" ", strip=True) if a.parent else ""
+        page = browser.new_page(
+            user_agent=(
+                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+                "AppleWebKit/537.36 (KHTML, like Gecko) "
+                "Chrome/138.0.0.0 Safari/537.36"
+            )
+        )
 
-        items.append({
-            "source": "huggingface_trending",
-            "type": "model",
-            "title": title,
-            "url": model_url,
-            "summary": parent_text[:300] if parent_text else "",
-            "published": _now_iso(),
-        })
+        page.goto(url, wait_until="networkidle", timeout=15000)
 
-        if len(items) >= 10:
-            break
+        # Wait for the model cards
+        page.wait_for_selector("article", timeout=7000)
+
+        cards = page.locator("article")
+
+        for i in range(min(cards.count(), limit)):
+            card = cards.nth(i)
+
+            try:
+                anchor = card.locator("a[href^='/']").first
+
+                href = anchor.get_attribute("href")
+                if not href:
+                    continue
+
+                model_name = href.strip("/")
+
+                if model_name in seen:
+                    continue
+
+                seen.add(model_name)
+
+                title = card.locator("h4").text_content() or model_name
+
+                summary = ""
+                try:
+                    summary = card.locator("p").first.text_content() or ""
+                except:
+                    pass
+
+                downloads = ""
+                likes = ""
+
+                spans = card.locator("span")
+
+                for j in range(spans.count()):
+                    text = (spans.nth(j).text_content() or "").strip()
+
+                    if "download" in text.lower():
+                        downloads = text
+
+                    elif "like" in text.lower():
+                        likes = text
+
+                items.append(
+                    {
+                        "source": "huggingface_trending",
+                        "type": "model",
+                        "title": title.strip(),
+                        "url": f"https://huggingface.co{href}",
+                        "summary": summary.strip(),
+                        "downloads": downloads,
+                        "likes": likes,
+                        "published": _now_iso(),
+                    }
+                )
+
+            except Exception:
+                continue
+
+        browser.close()
 
     return items
 
@@ -250,7 +340,7 @@ def fetch_blog_feeds() -> List[Dict[str, Any]]:
     items: List[Dict[str, Any]] = []
     for feed in BLOG_RSS_FEEDS:
         try:
-            items.extend(fetch_rss_feed(feed["url"], feed["source"], feed["type"], limit=10))
+            items.extend(fetch_rss_feed(feed["url"], feed["source"], feed["type"], limit=20))
         except Exception:
             continue
     return items
@@ -260,7 +350,7 @@ def fetch_arxiv_feeds() -> List[Dict[str, Any]]:
     items: List[Dict[str, Any]] = []
     for feed in ARXIV_RSS_FEEDS:
         try:
-            items.extend(fetch_rss_feed(feed["url"], feed["source"], feed["type"], limit=10))
+            items.extend(fetch_rss_feed(feed["url"], feed["source"], feed["type"], limit=20))
         except Exception:
             continue
     return items
