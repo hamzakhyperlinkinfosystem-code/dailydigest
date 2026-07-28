@@ -1,95 +1,42 @@
 from __future__ import annotations
 import json
-import os
+import re
 from typing import Dict, List, Any
 from langchain_huggingface import ChatHuggingFace, HuggingFaceEndpoint
 from langchain_core.messages import HumanMessage, SystemMessage
 from dotenv import load_dotenv
-import os
-from .cache import (
-    generate_content_hash,
-    get_cached_result,
-    save_cached_result,
-)
-from .prompt import SYSTEM_PROMPT
 
+from .prompt import SYSTEM_PROMPT
+from .schema import RankedItems
 
 load_dotenv()
 
-def build_prompt(items: List[Dict[str, Any]], category: str) -> str:
-
-    prompt = f"""
-Category: {category}
-
-Below are candidate {category} items.
-
-Rank them according to:
-
-- Technical significance
-- Industry impact
-- Research novelty
-- Engineering usefulness
-- Community interest
-- Long-term relevance
-
-Return ONLY valid JSON.
-
-Format:
-
-{{
-    "selected":[
-        {{
-            "id":0,
-            "score":96,
-            "reason":"..."
-        }}
-    ]
-}}
-
-Candidates:
-
-"""
-
-    for idx, item in enumerate(items):
-
-        prompt += f"""
-
-ID: {idx}
-
-Title:
-{item.get("title")}
-
-Summary:
-{item.get("summary")}
-
-Source:
-{item.get("source")}
-
-Published:
-{item.get("published")}
-
-URL:
-{item.get("url")}
-
---------------------------------------
-
-"""
+def build_prompt(news: List[Dict[str, Any]], repos: List[Dict[str, Any]], models: List[Dict[str, Any]]) -> str:
+    prompt = "Below are the top candidate items in three categories: news, repos, and models.\n\n"
+    
+    prompt += "--- NEWS ---\n"
+    for idx, item in enumerate(news):
+        prompt += f"ID: {idx}\nTitle: {item.get('title')}\nSummary: {item.get('summary')}\n\n"
+        
+    prompt += "--- REPOS ---\n"
+    for idx, item in enumerate(repos):
+        prompt += f"ID: {idx}\nTitle: {item.get('title')}\nSummary: {item.get('summary')}\n\n"
+        
+    prompt += "--- MODELS ---\n"
+    for idx, item in enumerate(models):
+        prompt += f"ID: {idx}\nTitle: {item.get('title')}\nSummary: {item.get('summary')}\n\n"
 
     return prompt
 
 
-# -----------------------------------------------------
-# Call HF
-# -----------------------------------------------------
-
-def call_llm(prompt: str):
-
+def call_llm(prompt: str) -> str:
     llm = HuggingFaceEndpoint(
         model="meta-llama/Llama-3.1-8B-Instruct",
-        task="text-generation")
+        task="text-generation",
+    )
     
-    chat_Model = ChatHuggingFace(llm=llm)
-    response = chat_Model.invoke(
+    chat_model = ChatHuggingFace(llm=llm)
+    response = chat_model.invoke(
         [
             SystemMessage(content=SYSTEM_PROMPT),
             HumanMessage(content=prompt),
@@ -97,157 +44,95 @@ def call_llm(prompt: str):
     )
 
     if isinstance(response.content, str):
-            return response.content
-
+        return response.content
     return json.dumps(response.content)
 
-# -----------------------------------------------------
-# Rank Category
-# -----------------------------------------------------
 
-def rank_category(
-    items: List[Dict[str, Any]],
-    category: str,
-    top_k: int,
-):
+def parse_llm_output(output: str) -> Dict[str, List[int]]:
+    default_res = {"top_news": [], "top_repos": [], "top_models": []}
+    
+    match = re.search(r'```(?:json)?\s*(\{.*?\})\s*```', output, re.DOTALL)
+    if match:
+        output_to_parse = match.group(1)
+    else:
+        output_to_parse = output
+        
+    try:
+        data = json.loads(output_to_parse)
+        return {
+            "top_news": data.get("top_news", []),
+            "top_repos": data.get("top_repos", []),
+            "top_models": data.get("top_models", [])
+        }
+    except json.JSONDecodeError:
+        try:
+            news_match = re.search(r'"top_news"\s*:\s*\[(.*?)\]', output_to_parse)
+            repos_match = re.search(r'"top_repos"\s*:\s*\[(.*?)\]', output_to_parse)
+            models_match = re.search(r'"top_models"\s*:\s*\[(.*?)\]', output_to_parse)
+            
+            def extract_ints(match_obj):
+                if not match_obj: return []
+                return [int(x.strip()) for x in match_obj.group(1).split(',') if x.strip().isdigit()]
+                
+            return {
+                "top_news": extract_ints(news_match),
+                "top_repos": extract_ints(repos_match),
+                "top_models": extract_ints(models_match)
+            }
+        except Exception:
+            return default_res
 
+
+def llm_rank(items: List[Dict[str, Any]]) -> Dict[str, List[Dict[str, Any]]]:
+    news = [i for i in items if i.get("type") in ("blog", "paper", "news")]
+    repos = [i for i in items if i.get("type") == "repo"]
+    models = [i for i in items if i.get("type") == "model"]
+    
+    news_candidates = news[:25]
+    repos_candidates = repos[:10]
+    models_candidates = models[:10]
+    
     if not items:
-        return []
-
-    prompt = build_prompt(items, category)
-
+        return {"news": [], "repos": [], "models": []}
+        
+    prompt = build_prompt(news_candidates, repos_candidates, models_candidates)
     output = call_llm(prompt)
+    parsed = parse_llm_output(output)
+    
+    def safe_get_items(candidates, indices):
+        selected = []
+        for idx in indices:
+            if 0 <= idx < len(candidates):
+                selected.append(candidates[idx])
+        return selected
 
-    data = json.loads(output)
+    def enforce_limits(selected, candidates, count):
+        unique = []
+        seen = set()
+        for item in selected:
+            url = item.get("url")
+            if url not in seen:
+                unique.append(item)
+                seen.add(url)
+                
+        unique = unique[:count]
+        
+        for item in candidates:
+            if len(unique) >= count:
+                break
+            url = item.get("url")
+            if url not in seen:
+                unique.append(item)
+                seen.add(url)
+                
+        return unique
 
-    ranked = []
-
-    for row in data["selected"]:
-
-        item = items[row["id"]].copy()
-
-        item["llm_score"] = row["score"]
-
-        item["ranking_reason"] = row["reason"]
-
-        save_cached_result(
-            item=item,
-            llm_score=row["score"],
-            ranking_reason=row["reason"],
-            response=row,
-        )
-
-        ranked.append(item)
-
-    ranked.sort(
-        key=lambda x: x["llm_score"],
-        reverse=True,
-    )
-
-    return ranked[:top_k]
-
-
-# -----------------------------------------------------
-# Cache Loader
-# -----------------------------------------------------
-
-def split_cached(items):
-
-    cached = []
-
-    uncached = []
-
-    for item in items:
-
-        result = get_cached_result(item)
-
-        if result:
-
-            obj = item.copy()
-
-            obj["llm_score"] = result["llm_score"]
-
-            obj["ranking_reason"] = result["ranking_reason"]
-
-            cached.append(obj)
-
-        else:
-
-            uncached.append(item)
-
-    return cached, uncached
-
-
-# -----------------------------------------------------
-# Merge Cached + New
-# -----------------------------------------------------
-
-def merge_results(
-    cached,
-    new,
-    top_k,
-):
-
-    final = cached + new
-
-    final.sort(
-        key=lambda x: x["llm_score"],
-        reverse=True,
-    )
-
-    return final[:top_k]
-
-
-# -----------------------------------------------------
-# Public Function
-# -----------------------------------------------------
-
-def llm_rank(items):
-
-    news = [
-        i
-        for i in items
-        if i["type"] in ("blog", "paper")
-    ]
-
-    repos = [
-        i
-        for i in items
-        if i["type"] == "repo"
-    ]
-
-    models = [
-        i
-        for i in items
-        if i["type"] == "model"
-    ]
-
-    news_cached, news_new = split_cached(news)
-
-    repo_cached, repo_new = split_cached(repos)
-
-    model_cached, model_new = split_cached(models)
-
-    ranked_news = merge_results(
-        news_cached,
-        rank_category(news_new, "news", 10),
-        10,
-    )
-
-    ranked_repos = merge_results(
-        repo_cached,
-        rank_category(repo_new, "repositories", 5),
-        5,
-    )
-
-    ranked_models = merge_results(
-        model_cached,
-        rank_category(model_new, "models", 5),
-        5,
-    )
+    final_news = enforce_limits(safe_get_items(news_candidates, parsed["top_news"]), news_candidates, 10)
+    final_repos = enforce_limits(safe_get_items(repos_candidates, parsed["top_repos"]), repos_candidates, 5)
+    final_models = enforce_limits(safe_get_items(models_candidates, parsed["top_models"]), models_candidates, 5)
 
     return {
-        "news": ranked_news,
-        "repos": ranked_repos,
-        "models": ranked_models,
+        "news": final_news,
+        "repos": final_repos,
+        "models": final_models,
     }

@@ -43,6 +43,8 @@ class Item(Base):
 def init_db():
     Base.metadata.create_all(bind=engine)
 
+init_db()
+
 
 def _json(value: Any, default: Any = None) -> str:
     """
@@ -156,7 +158,7 @@ class DigestRepository:
                 )
             )
 
-            existing.ranking_reason = item.get(
+            existing.ranked_reason = item.get(
                 "ranking_reason",
                 "",
             )
@@ -221,7 +223,7 @@ class DigestRepository:
                 )
             ),
 
-            ranking_reason=item.get(
+            ranked_reason=item.get(
                 "ranking_reason",
                 "",
             ),
