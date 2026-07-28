@@ -7,8 +7,8 @@ from .storage import save_items
 from .tools import dedupe_items
 from .ranking.heuristic_ranking_tool import heuristic_rank
 from .ranking.llm_ranker import llm_rank
-# from .summarizer import build_summary
-# from .emailer import send_email
+from .summarizer import build_summary
+from .emailer import send_email
 
 def fetch_node(state: DigestState) -> Dict[str, Any]:
     items = fetch_all_sources()
@@ -42,14 +42,18 @@ def rank_node(state):
 
     }
 
-# def summarize_node(state: DigestState) -> Dict[str, Any]:
-#     summary = build_summary(state.get("top_items", []))
-#     return {
-#         "summary": summary,
-#         "email_subject": "Daily AI Digest"
-#     }
+def summarize_node(state: DigestState) -> Dict[str, Any]:
+    summary = build_summary(
+        state.get("top_news", []),
+        state.get("top_repos", []),
+        state.get("top_models", [])
+    )
+    return {
+        "summary": summary,
+        "email_subject": "Daily AI Digest"
+    }
 
-# def email_node(state: DigestState) -> Dict[str, Any]:
-#     body = state.get("summary", "")
-#     send_email(state.get("email_subject", "Daily AI Digest"), body)
-#     return {"email_body": body, "status": "sent"}
+def email_node(state: DigestState) -> Dict[str, Any]:
+    body = state.get("summary", "")
+    send_email(state.get("email_subject", "Daily AI Digest"), body)
+    return {"email_body": body, "status": "sent"}

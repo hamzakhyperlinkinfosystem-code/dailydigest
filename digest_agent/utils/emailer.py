@@ -3,6 +3,9 @@ import os
 import ssl
 import smtplib
 from email.message import EmailMessage
+from dotenv import load_dotenv
+
+load_dotenv()
 
 def send_email(subject: str, body: str, to_email: str | None = None):
     user = os.environ["GMAIL_USER"]
@@ -13,7 +16,7 @@ def send_email(subject: str, body: str, to_email: str | None = None):
     msg["From"] = user
     msg["To"] = to_email
     msg["Subject"] = subject
-    msg.set_content(body)
+    msg.set_content(body, subtype='html')
 
     context = ssl.create_default_context()
     with smtplib.SMTP("smtp.gmail.com", 587) as server:

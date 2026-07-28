@@ -3,6 +3,7 @@ import json
 import re
 from typing import Dict, List, Any
 from langchain_huggingface import ChatHuggingFace, HuggingFaceEndpoint
+from langchain_ollama import ChatOllama
 from langchain_core.messages import HumanMessage, SystemMessage
 from dotenv import load_dotenv
 
@@ -14,29 +15,36 @@ load_dotenv()
 def build_prompt(news: List[Dict[str, Any]], repos: List[Dict[str, Any]], models: List[Dict[str, Any]]) -> str:
     prompt = "Below are the top candidate items in three categories: news, repos, and models.\n\n"
     
+    def _truncate(text):
+        text = str(text or "")
+        return text[:200] + "..." if len(text) > 200 else text
+
     prompt += "--- NEWS ---\n"
     for idx, item in enumerate(news):
-        prompt += f"ID: {idx}\nTitle: {item.get('title')}\nSummary: {item.get('summary')}\n\n"
+        prompt += f"ID: {idx}\nTitle: {item.get('title')}\nSummary: {_truncate(item.get('summary'))}\n\n"
         
     prompt += "--- REPOS ---\n"
     for idx, item in enumerate(repos):
-        prompt += f"ID: {idx}\nTitle: {item.get('title')}\nSummary: {item.get('summary')}\n\n"
+        prompt += f"ID: {idx}\nTitle: {item.get('title')}\nSummary: {_truncate(item.get('summary'))}\n\n"
         
     prompt += "--- MODELS ---\n"
     for idx, item in enumerate(models):
-        prompt += f"ID: {idx}\nTitle: {item.get('title')}\nSummary: {item.get('summary')}\n\n"
+        prompt += f"ID: {idx}\nTitle: {item.get('title')}\nSummary: {_truncate(item.get('summary'))}\n\n"
 
     return prompt
 
 
 def call_llm(prompt: str) -> str:
-    llm = HuggingFaceEndpoint(
-        model="meta-llama/Llama-3.1-8B-Instruct",
-        task="text-generation",
-    )
+    # llm = HuggingFaceEndpoint(
+    #     model="meta-llama/Llama-3.1-8B-Instruct",
+    #     task="text-generation",
+    # )
     
-    chat_model = ChatHuggingFace(llm=llm)
-    response = chat_model.invoke(
+    # chat_model = ChatHuggingFace(llm=llm)
+    llm = ChatOllama(
+        model="llama3.1"
+    ).bind(format="json")
+    response = llm.invoke(
         [
             SystemMessage(content=SYSTEM_PROMPT),
             HumanMessage(content=prompt),
@@ -88,7 +96,7 @@ def llm_rank(items: List[Dict[str, Any]]) -> Dict[str, List[Dict[str, Any]]]:
     repos = [i for i in items if i.get("type") == "repo"]
     models = [i for i in items if i.get("type") == "model"]
     
-    news_candidates = news[:25]
+    news_candidates = news[:15]
     repos_candidates = repos[:10]
     models_candidates = models[:10]
     
