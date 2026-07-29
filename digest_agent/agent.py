@@ -15,6 +15,7 @@ def build_graph():
     graph.add_edge("fetch", "clean")
     graph.add_edge("clean", "rank")
     graph.add_edge("rank", "summarize")
+    #graph.add_edge("summarize", END)
     graph.add_edge("summarize", "email")
     graph.add_edge("email", END)
 

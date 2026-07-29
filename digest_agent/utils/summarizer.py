@@ -5,6 +5,7 @@ from typing import List, Dict, Any
 from langchain_ollama import ChatOllama
 from langchain_core.messages import HumanMessage, SystemMessage
 from dotenv import load_dotenv
+import datetime
 
 load_dotenv()
 
@@ -81,47 +82,51 @@ Here is the data:
     repo_insights = insights.get("repo_insights", {})
     model_insights = insights.get("model_insights", {})
 
+    current_date = datetime.datetime.now().strftime("%B %d, %Y")
+
     # HTML Templating
     html = f"""
     <!DOCTYPE html>
-    <html>
+    <html lang="en">
     <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <style>
-        body {{ font-family: 'Inter', Arial, sans-serif; background-color: #f4f7f6; color: #333; line-height: 1.6; margin: 0; padding: 20px; }}
-        .container {{ max-width: 650px; margin: 0 auto; background: #ffffff; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 12px rgba(0,0,0,0.05); }}
-        .header {{ background-color: #1a1a1a; color: #fff; padding: 30px 20px; text-align: center; border-bottom: 4px solid #4f46e5; }}
-        .header h1 {{ margin: 0; font-size: 28px; font-weight: 800; letter-spacing: -0.5px; }}
-        .header p {{ margin: 10px 0 0 0; font-size: 14px; color: #a1a1aa; }}
-        .content {{ padding: 30px; }}
-        .section-title {{ font-size: 20px; font-weight: 700; color: #111827; margin-bottom: 20px; padding-bottom: 10px; border-bottom: 2px solid #e5e7eb; }}
-        .exec-summary {{ background: #fef3c7; padding: 20px; border-left: 4px solid #f59e0b; border-radius: 8px; margin-bottom: 30px; }}
+        body {{ font-family: Helvetica, Arial, sans-serif; background-color: #F7F4EC; color: #2E2B26; line-height: 1.7; margin: 0; padding: 20px; letter-spacing: 0.2px; }}
+        .container {{ max-width: 900px; margin: 0 auto; background: #F7F4EC; border-radius: 18px; overflow: hidden; }}
+        .header {{ text-align: center; padding: 40px 20px 20px; }}
+        .header h1 {{ font-family: Georgia, "Baskerville", "Times New Roman", serif; font-size: 42px; color: #2E2B26; margin: 0 0 10px 0; font-weight: normal; }}
+        .header p {{ font-size: 16px; color: #6D665E; margin: 0 0 20px 0; font-style: italic; }}
+        .header .date {{ font-size: 13px; color: #A8B5A2; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 30px; }}
+        .divider-botanical {{ text-align: center; margin: 20px 0; color: #A8B5A2; font-size: 24px; }}
+        .content {{ padding: 0 20px 40px; }}
+        .section-title {{ font-family: Georgia, "Baskerville", "Times New Roman", serif; font-size: 28px; color: #355E3B; margin: 40px 0 20px 0; padding-bottom: 15px; border-bottom: 1px solid #B08D57; font-weight: normal; }}
+        .exec-summary {{ background: #FFFDF8; padding: 30px; border: 1px solid #B08D57; border-radius: 18px; margin-bottom: 40px; box-shadow: 0 6px 20px rgba(46,43,38,0.08); }}
+        .exec-summary h2 {{ font-family: Georgia, "Baskerville", "Times New Roman", serif; color: #B08D57; margin-top: 0; font-size: 22px; font-weight: normal; }}
         .exec-summary ul {{ margin: 0; padding-left: 20px; }}
-        .exec-summary li {{ margin-bottom: 8px; font-size: 15px; color: #92400e; }}
-        
-        .card {{ background: #ffffff; border: 1px solid #e5e7eb; border-radius: 8px; padding: 20px; margin-bottom: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.05); }}
-        .card h3 {{ margin: 0 0 10px 0; font-size: 18px; color: #111827; }}
-        .card a {{ color: #4f46e5; text-decoration: none; }}
-        .card a:hover {{ text-decoration: underline; }}
-        .badge {{ display: inline-block; padding: 4px 8px; font-size: 12px; font-weight: 600; border-radius: 999px; margin-bottom: 10px; }}
-        .badge-high {{ background: #fee2e2; color: #991b1b; }}
-        .badge-medium {{ background: #fef3c7; color: #92400e; }}
-        .badge-low {{ background: #d1fae5; color: #065f46; }}
-        .why-matters {{ font-weight: 600; font-size: 14px; color: #374151; margin: 10px 0 5px 0; }}
-        .summary-text {{ font-size: 14px; color: #4b5563; margin: 0; }}
-        
-        .repo-table {{ width: 100%; border-collapse: collapse; margin-bottom: 30px; }}
-        .repo-table th, .repo-table td {{ text-align: left; padding: 12px; border-bottom: 1px solid #e5e7eb; font-size: 14px; }}
-        .repo-table th {{ background: #f9fafb; font-weight: 600; color: #374151; }}
-        .repo-name {{ font-weight: 600; color: #4f46e5; text-decoration: none; }}
-        
-        .footer {{ text-align: center; padding: 30px; background: #f9fafb; font-size: 12px; color: #6b7280; border-top: 1px solid #e5e7eb; }}
+        .exec-summary li {{ margin-bottom: 12px; font-size: 16px; color: #2E2B26; }}
+        .card {{ background: #FFFDF8; border: 1px solid #D7CFBF; border-left: 4px solid #A8B5A2; border-radius: 18px; padding: 30px; margin-bottom: 30px; box-shadow: 0 6px 20px rgba(46,43,38,0.08); }}
+        .card.featured {{ border: 1px solid #B08D57; border-left: 4px solid #B08D57; }}
+        .card h3 {{ font-family: Georgia, "Baskerville", "Times New Roman", serif; font-size: 22px; color: #2E2B26; margin: 15px 0 10px 0; font-weight: normal; }}
+        .card a {{ color: #2E2B26; text-decoration: none; }}
+        .card a:hover {{ color: #2F5D50; }}
+        .badge {{ display: inline-block; padding: 4px 12px; font-size: 13px; border-radius: 999px; margin-bottom: 15px; background: #F7F4EC; color: #6D665E; border: 1px solid #D7CFBF; text-transform: uppercase; letter-spacing: 0.5px; }}
+        .badge-featured {{ background: #FFFDF8; color: #B08D57; border-color: #B08D57; font-weight: bold; }}
+        .why-matters {{ font-weight: bold; font-size: 16px; color: #355E3B; margin: 15px 0 5px 0; }}
+        .summary-text {{ font-size: 16px; color: #6D665E; margin: 0 0 20px 0; }}
+        .btn {{ display: inline-block; background-color: #355E3B; color: #ffffff !important; padding: 10px 24px; border-radius: 999px; text-decoration: none; font-size: 14px; font-weight: bold; }}
+        .btn:hover {{ background-color: #567C5A; }}
+        .footer {{ text-align: center; padding: 40px 20px; font-size: 13px; color: #6D665E; border-top: 1px solid #D7CFBF; margin-top: 40px; }}
+        .footer a {{ color: #2F5D50; text-decoration: none; margin: 0 10px; }}
     </style>
     </head>
     <body>
     <div class="container">
         <div class="header">
-            <h1>📰 Daily AI Digest</h1>
-            <p>{subtitle}</p>
+            <h1>Daily AI Digest</h1>
+            <p>"{subtitle}"</p>
+            <div class="date">{current_date} &nbsp;•&nbsp; Curated Intelligence</div>
+            <div class="divider-botanical">🌿 🍃 🌿</div>
         </div>
         <div class="content">
     """
@@ -129,8 +134,8 @@ Here is the data:
     # Executive Summary
     if exec_summary:
         html += """
-        <div class="section-title">📌 Executive Summary</div>
         <div class="exec-summary">
+            <h2>📌 Top Insights</h2>
             <ul>
         """
         for bullet in exec_summary:
@@ -142,73 +147,67 @@ Here is the data:
         
     # Top Headlines
     if news:
-        html += '<div class="section-title">🔥 Top Headlines</div>'
+        html += '<div class="section-title">📰 Top News</div>'
         for idx, item in enumerate(news):
             insight = news_insights.get(f"news_{idx}", {})
             why = insight.get("why_it_matters", "")
             impact = insight.get("impact", "Medium")
             
-            badge_class = "badge-medium"
-            if "High" in impact: badge_class = "badge-high"
-            if "Low" in impact: badge_class = "badge-low"
-            
             raw_summary = str(item.get("summary", ""))
             truncated_summary = raw_summary[:400] + ("..." if len(raw_summary) > 400 else "")
             
+            if idx == 0:
+                card_class = "card featured"
+                badge = '<span class="badge badge-featured">✨ Featured Story</span>'
+            else:
+                card_class = "card"
+                badge = f'<span class="badge">{impact} Impact</span>'
+
             html += f"""
-            <div class="card">
-                <span class="badge {badge_class}">{impact} Impact</span>
+            <div class="{card_class}">
+                {badge}
                 <h3><a href="{item.get('url')}">{item.get('title')}</a></h3>
-                <div class="why-matters">Why it matters:</div>
-                <p class="summary-text" style="margin-bottom: 10px;"><i>{why}</i></p>
+                <div class="why-matters">Key Insight:</div>
+                <p class="summary-text" style="font-style: italic;">{why}</p>
                 <p class="summary-text">{truncated_summary}</p>
+                <a href="{item.get('url')}" class="btn">Read Article &rarr;</a>
             </div>
             """
 
     # Repositories
     if repos:
-        html += '<div class="section-title">💻 Trending GitHub Repositories</div>'
+        html += '<div class="section-title">💻 GitHub Repositories</div>'
         for idx, item in enumerate(repos):
             insight = repo_insights.get(f"repo_{idx}", "")
             html += f"""
             <div class="card">
+                <span class="badge">Open Source</span>
                 <h3><a href="{item.get('url')}">{item.get('title')}</a></h3>
                 <p class="summary-text">{insight}</p>
+                <a href="{item.get('url')}" class="btn">View Repository &rarr;</a>
             </div>
             """
 
     # Models
     if models:
-        html += '<div class="section-title">🤗 Trending Hugging Face Models</div>'
-        html += """
-        <table class="repo-table">
-            <thead>
-                <tr>
-                    <th>Model Name</th>
-                    <th>Why it's interesting</th>
-                </tr>
-            </thead>
-            <tbody>
-        """
+        html += '<div class="section-title">🤖 Hugging Face Models</div>'
         for idx, item in enumerate(models):
             insight = model_insights.get(f"model_{idx}", "")
             html += f"""
-                <tr>
-                    <td><a href="{item.get('url')}" class="repo-name">{item.get('title')}</a></td>
-                    <td>{insight}</td>
-                </tr>
+            <div class="card">
+                <span class="badge">AI Model</span>
+                <h3><a href="{item.get('url')}">{item.get('title')}</a></h3>
+                <p class="summary-text">{insight}</p>
+                <a href="{item.get('url')}" class="btn">View Model &rarr;</a>
+            </div>
             """
-        html += """
-            </tbody>
-        </table>
-        """
-        
+            
     # Footer
     html += """
         </div>
+        <div class="divider-botanical">🌿</div>
         <div class="footer">
-            Generated automatically by Daily AI Digest<br>
-            Stay ahead of the curve.
+            <p>Crafted with AI &nbsp;•&nbsp; <a href="https://github.com/hamzakhyperlinkinfosystem-code">GitHub</a> &nbsp;</p>
         </div>
     </div>
     </body>
@@ -216,3 +215,6 @@ Here is the data:
     """
 
     return html
+
+#add after integrating
+#•&nbsp; <a href="#">Website</a> &nbsp;•&nbsp; <a href="#">Feedback</a> &nbsp;•&nbsp; <a href="#">Unsubscribe</a>
