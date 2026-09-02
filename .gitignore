@@ -1,1 +1,19 @@
+# Project specific
 dailydigest/digest_agent/utils/receivers.txt
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+.env
+
+# Databases
+*.db
+*.sqlite3
+
+# Project outputs
+output/
+result.json
