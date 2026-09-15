@@ -1,4 +1,4 @@
-<![CDATA[# 🗞️ Daily AI Digest
+# 🗞️ Daily AI Digest
 
 An **autonomous AI-powered newsletter agent** that crawls 27+ sources across the AI ecosystem every day, intelligently ranks and curates the most important stories, and delivers a beautifully formatted HTML email digest straight to your inbox.
 
@@ -519,4 +519,3 @@ This project is open source. Feel free to use, modify, and distribute.
 <p align="center">
   Crafted with 🤖 AI &nbsp;•&nbsp; <a href="https://github.com/hamzakpitolwala">GitHub</a>
 </p>
-]]>
