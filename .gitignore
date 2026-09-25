@@ -1,5 +1,6 @@
 # Project specific
-dailydigest/digest_agent/utils/receivers.txt
+digest_agent/utils/receivers.txt
+receivers.txt
 
 # Python
 __pycache__/
