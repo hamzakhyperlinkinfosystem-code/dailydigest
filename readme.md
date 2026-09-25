@@ -518,4 +518,8 @@ This project is open source. Feel free to use, modify, and distribute.
 
 <p align="center">
   Crafted with 🤖 AI &nbsp;•&nbsp; <a href="https://github.com/hamzakpitolwala">GitHub</a>
+<<<<<<< HEAD
 </p>
+=======
+</p>
+>>>>>>> 1ff49e9 (updated readme)
